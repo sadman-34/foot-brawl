@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FootBrawl! — Offline Release Bundler</title>
+  <style>
+    body { background: #08100b; color: #39ff14; font-family: monospace; padding: 24px; }
+    button { background: #39ff14; color: #060c08; border: none; padding: 10px 18px; font-weight: bold; cursor: pointer; }
+    pre { background: #0d1a12; padding: 12px; color: #d8f3dc; margin-top: 14px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h2>FOOTBRAWL! RELEASE BUNDLER</h2>
+  <p>Bundles <code>index.html + style.css + roster.js + engine.js + ai.js + celebrations.js + shootout.js + main.js</code> into one standalone HTML file.</p>
+  <button id="build-btn">BUILD STANDALONE HTML</button>
+  <pre id="log">Ready.</pre>
+
+  <script>
+    document.getElementById("build-btn").onclick = async function () {
+      var log = document.getElementById("log");
+      try {
+        log.textContent = "Fetching modules...";
+        var files = [
+          "index.html",
+          "style.css",
+          "roster.js",
+          "engine.js",
+          "ai.js",
+          "celebrations.js",
+          "shootout.js",
+          "main.js"
+        ];
+        var texts = await Promise.all(
+          files.map(function (f) {
+            return fetch(f).then(function (r) {
+              if (!r.ok) throw new Error("Failed to load " + f);
+              return r.text();
+            });
+          })
+        );
+
+        var html = texts[0]
+          .replace('<link rel="stylesheet" href="style.css" />', "<style>\n" + texts[1] + "\n</style>")
+          .replace('<script src="roster.js"><\/script>', "<script>\n" + texts[2] + "\n<\/script>")
+          .replace('<script src="engine.js"><\/script>', "<script>\n" + texts[3] + "\n<\/script>")
+          .replace('<script src="ai.js"><\/script>', "<script>\n" + texts[4] + "\n<\/script>")
+          .replace('<script src="celebrations.js"><\/script>', "<script>\n" + texts[5] + "\n<\/script>")
+          .replace('<script src="shootout.js"><\/script>', "<script>\n" + texts[6] + "\n<\/script>")
+          .replace('<script src="main.js"><\/script>', "<script>\n" + texts[7] + "\n<\/script>")
+          .replace(/<script>\s*if \("serviceWorker" in navigator\)[\s\S]*?<\/script>/, "");
+
+        var blob = new Blob([html], { type: "text/html" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "footbrawl-dist.html";
+        a.click();
+        log.textContent = "Built footbrawl-dist.html (" + Math.round(html.length / 1024) + " KB) including celebrations.js and shootout.js.";
+      } catch (err) {
+        log.textContent = "Serve over local HTTP (e.g. python -m http.server) to bundle: " + err.message;
+      }
+    };
+  </script>
+</body>
+</html>

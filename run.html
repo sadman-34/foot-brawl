@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FootBrawl! — Instant Kickoff Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="viewport-3x4">
+      <canvas id="game-canvas" width="360" height="480"></canvas>
+      <div id="hud-top">
+        <div class="hud-team"><span id="hud-home-badge" class="badge"></span><span id="hud-home-name">BAR</span><strong id="hud-home-score">0</strong></div>
+        <div class="hud-clock"><span id="hud-half">1H</span><strong id="hud-time">00:00</strong></div>
+        <div class="hud-team"><strong id="hud-away-score">0</strong><span id="hud-away-name">RMA</span><span id="hud-away-badge" class="badge"></span></div>
+      </div>
+      <div id="hud-bottom">
+        <div id="hud-player-tag">MESSI 96</div>
+        <div id="power-bar-wrap"><div id="power-bar-fill"></div></div>
+      </div>
+      <div id="touch-controls" class="hidden"></div>
+      <div id="softkey-bar">
+        <span id="lsk-label">* SWITCH</span>
+        <span id="mid-label">QUICK RUN</span>
+        <span id="rsk-label"># PAUSE</span>
+      </div>
+    </div>
+  </div>
+  <script src="roster.js"></script>
+  <script src="engine.js"></script>
+  <script src="ai.js"></script>
+  <script src="main.js"></script>
+  <script>
+    // Immediately boots El Clasico (Barcelona 2009 vs Real Madrid 2017)
+    window.FootBrawlApp.startQuickMatch(0, 1, 1, 0);
+  </script>
+</body>
+</html>

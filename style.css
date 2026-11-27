@@ -1,0 +1,224 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #060908;
+  color: #e9f5ec;
+  font-family: "Courier New", Courier, monospace, sans-serif;
+  overflow: hidden;
+}
+
+#app-shell {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, #0e1812 0%, #050706 100%);
+}
+
+/* Strict 3:4 Portrait Container */
+#viewport-3x4 {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  height: 100vh;
+  max-height: 100vh;
+  max-width: 75vh;
+  width: auto;
+  background: #0b140e;
+  border: 2px solid #223829;
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+}
+
+@media (max-aspect-ratio: 3/4) {
+  #viewport-3x4 {
+    width: 100vw;
+    height: 133.333vw;
+    max-width: 100vw;
+    max-height: 100vh;
+    border: none;
+  }
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Top Match Scoreboard HUD */
+#hud-top {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  right: 6px;
+  height: 22px;
+  background: rgba(7, 12, 9, 0.84);
+  border: 1px solid #39ff14;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hud-team {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-team strong {
+  color: #39ff14;
+  font-size: 13px;
+}
+
+.badge {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  display: inline-block;
+  border: 1px solid #fff;
+}
+
+.hud-clock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+}
+
+#hud-half {
+  background: #39ff14;
+  color: #060b07;
+  font-weight: bold;
+  padding: 0 3px;
+  border-radius: 2px;
+  font-size: 9px;
+}
+
+/* Bottom Player Name & Power Bar */
+#hud-bottom {
+  position: absolute;
+  bottom: 20px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 5;
+}
+
+#hud-player-tag {
+  background: rgba(7, 12, 9, 0.82);
+  border-left: 3px solid #39ff14;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: bold;
+  color: #fff;
+}
+
+#power-bar-wrap {
+  width: 74px;
+  height: 7px;
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #486352;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+#power-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #39ff14, #ffe600, #ff2a2a);
+}
+
+/* Softkey Bar (* / #) */
+#softkey-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background: #070c09;
+  border-top: 1px solid #1f3326;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: bold;
+  color: #9be88d;
+  z-index: 10;
+}
+
+#mid-label {
+  color: #39ff14;
+  letter-spacing: 0.5px;
+}
+
+/* Touch Controls (Strictly hidden on keypad / MOCOR OS devices) */
+#touch-controls {
+  position: absolute;
+  bottom: 24px;
+  left: 4px;
+  right: 4px;
+  height: 92px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 8;
+}
+
+#touch-dpad, #touch-actions {
+  position: relative;
+  width: 104px;
+  height: 90px;
+  pointer-events: auto;
+}
+
+.t-btn {
+  position: absolute;
+  background: rgba(15, 28, 20, 0.58);
+  border: 1px solid rgba(57, 255, 20, 0.55);
+  color: #eaffea;
+  font-size: 10px;
+  font-weight: bold;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+}
+
+.t-btn:active {
+  background: rgba(57, 255, 20, 0.45);
+}
+
+.d-up    { top: 0; left: 36px; }
+.d-down  { bottom: 0; left: 36px; }
+.d-left  { top: 30px; left: 4px; }
+.d-right { top: 30px; right: 4px; }
+
+.act-pas  { bottom: 2px; right: 34px; border-color: #39ff14; }
+.act-sht  { bottom: 28px; right: 2px; border-color: #ff4444; }
+.act-thr  { bottom: 28px; right: 66px; border-color: #33bbff; }
+.act-pow  { top: 2px; right: 20px; border-color: #ffaa00; }
+.act-curl { top: 2px; right: 54px; border-color: #d44cff; }
