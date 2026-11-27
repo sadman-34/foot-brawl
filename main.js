@@ -147,6 +147,35 @@
     m.celebration = Celebrations.createCelebration(scorer, homeScored, 4.5);
   }
 
+  // Smart Assist: calculates ideal pass power by distance
+  function calcSmartPassPower(distPx, through) {
+    var base = through ? 0.56 : 0.42;
+    var span = through ? 0.34 : 0.38;
+    var ratio = Engine.clamp((distPx - 24) / 180, 0, 1);
+    return Engine.clamp(base + ratio * span, 0.35, 0.92);
+  }
+
+  // Smart Assist: calculates ideal shot power & corner aim
+  function calcSmartShot(m, p, shotType) {
+    var awayGK = m.awayPlayers[0];
+    var gkX = awayGK ? awayGK.x : PITCH.CENTER_X;
+    var aimX = gkX > PITCH.CENTER_X ? (PITCH.CENTER_X - 24) : (PITCH.CENTER_X + 24);
+    aimX = Engine.clamp(aimX + (p.dirX || 0) * 8, PITCH.CENTER_X - PITCH.GOAL_HALF + 6, PITCH.CENTER_X + PITCH.GOAL_HALF - 6);
+    var aimY = PITCH.TOP;
+
+    var d = Engine.dist(p.x, p.y, aimX, aimY);
+    var distRatio = Engine.clamp((d - 45) / 240, 0, 1);
+    var pwr = 0.58 + distRatio * 0.34;
+
+    if (shotType === "low_screamer") {
+      pwr = Engine.clamp(pwr + 0.08, 0.65, 0.98);
+    } else if (shotType === "blitz_curler") {
+      pwr = Engine.clamp(pwr + 0.04, 0.60, 0.95);
+    }
+
+    return { aimX: aimX, aimY: aimY, power: pwr };
+  }
+
   function executePlayerPass(through) {
     var m = app.match;
     var p = m.controlled;
@@ -165,7 +194,7 @@
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d < 16 || d > 220) continue;
       var dot = (dx / d) * dirX + (dy / d) * dirY;
-      if (dot > 0.25) {
+      if (dot > 0.20) {
         var score = dot * 120 - d * 0.22;
         if (score > bestScore) {
           bestScore = score;
@@ -176,29 +205,31 @@
 
     if (bestMate) {
       var leadY = through ? -26 : 0;
-      Engine.kickBall(m, p, bestMate.x - p.x, (bestMate.y + leadY) - p.y, through ? 0.68 : 0.55, through ? "through" : "pass");
+      var tx = bestMate.x - p.x;
+      var ty = (bestMate.y + leadY) - p.y;
+      var distPx = Math.sqrt(tx * tx + ty * ty);
+      var smartPwr = calcSmartPassPower(distPx, through);
+      app.chargeAction = through ? "through" : "pass";
+      app.chargeValue = smartPwr;
+      Engine.kickBall(m, p, tx, ty, smartPwr, through ? "through" : "pass");
       m.controlled = bestMate;
     } else {
-      Engine.kickBall(m, p, dirX, dirY, through ? 0.72 : 0.55, through ? "through" : "pass");
+      var fallbackPwr = through ? 0.68 : 0.52;
+      app.chargeAction = through ? "through" : "pass";
+      app.chargeValue = fallbackPwr;
+      Engine.kickBall(m, p, dirX, dirY, fallbackPwr, through ? "through" : "pass");
     }
   }
 
-  function releaseShotCharge() {
+  function executeSmartShot(shotType) {
     var m = app.match;
     var p = m.controlled;
-    if (!app.chargeAction || !p || m.ball.owner !== p) {
-      app.chargeAction = null;
-      app.chargeValue = 0;
-      return;
-    }
+    if (!p || m.ball.owner !== p) return;
 
-    var aimX = PITCH.CENTER_X + (p.dirX || 0) * 28;
-    var aimY = PITCH.TOP;
-    var pwr = Engine.clamp(app.chargeValue, 0.35, 1.0);
-    Engine.kickBall(m, p, aimX - p.x, aimY - p.y, pwr, app.chargeAction);
-
-    app.chargeAction = null;
-    app.chargeValue = 0;
+    var plan = calcSmartShot(m, p, shotType);
+    app.chargeAction = shotType;
+    app.chargeValue = plan.power;
+    Engine.kickBall(m, p, plan.aimX - p.x, plan.aimY - p.y, plan.power, shotType);
   }
 
   function performTackleOrSwitch() {
@@ -278,48 +309,34 @@
 
     var inPossession = m.ball.owner && m.ball.owner.isHome;
 
-    // 5: Pass
+    // 5: Auto-Power Pass
     if (key === "5") {
       if (inPossession) executePlayerPass(false);
       else performTackleOrSwitch();
     }
-    // 0: Through Pass
+    // 0: Auto-Power Through Pass
     else if (key === "0") {
       if (inPossession) executePlayerPass(true);
     }
-    // 1: Normal Shot / Match Up
+    // 1: Auto-Power Normal Shot / Match Up
     else if (key === "1") {
-      if (inPossession) {
-        app.chargeAction = "normal";
-        app.chargeValue = 0.35;
-      } else {
-        performTackleOrSwitch();
-      }
+      if (inPossession) executeSmartShot("normal");
+      else performTackleOrSwitch();
     }
-    // 3: Low Screamer / Auto Press
+    // 3: Auto-Power Low Screamer / Auto Press
     else if (key === "3") {
-      if (inPossession) {
-        app.chargeAction = "low_screamer";
-        app.chargeValue = 0.45;
-      }
+      if (inPossession) executeSmartShot("low_screamer");
     }
-    // 7 or 9: Blitz Curler / Tackle
+    // 7 or 9: Auto-Power Blitz Curler / Tackle
     else if (key === "7" || key === "9") {
-      if (inPossession) {
-        app.chargeAction = "blitz_curler";
-        app.chargeValue = 0.45;
-      } else {
-        performTackleOrSwitch();
-      }
+      if (inPossession) executeSmartShot("blitz_curler");
+      else performTackleOrSwitch();
     }
   }
 
   function onKeyUp(e) {
     var key = e.key;
     delete app.keys[key];
-    if (app.screen === "MATCH" && !(app.shootout && app.shootout.active) && (key === "1" || key === "3" || key === "7" || key === "9")) {
-      releaseShotCharge();
-    }
   }
 
   function handleMenuKey(key) {
@@ -549,8 +566,9 @@
       }
     }
 
-    if (app.chargeAction) {
-      app.chargeValue = Math.min(1.0, app.chargeValue + dt * 1.45);
+    // Decay auto-power bar smoothly after a kick so the player sees the smart power used
+    if (app.chargeValue > 0 && !(m.ball.owner && m.ball.owner.isHome)) {
+      app.chargeValue = Math.max(0, app.chargeValue - dt * 0.65);
     }
 
     // Human controlled outfielder movement (D-Pad or 2/4/6/8)

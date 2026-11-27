@@ -4,34 +4,40 @@
   var Engine = global.FootBrawlEngine;
   var PITCH = Engine.PITCH;
 
-  // Tuned AI profiles: balanced closing speed so players can dribble and build attacks cleanly
+  // Tuned AI profiles: calmer pace and a less strict opposition keeper
   var DIFFICULTY_TUNING = {
     Amateur: {
-      aiSpeedMult: 0.74,
-      pressSpeedMult: 0.70,
-      reactionDelay: 0.34,
-      passError: 26,
-      shotError: 24,
-      gkSpeedMult: 0.72,
-      gkDiveReach: 16
+      aiSpeedMult: 0.56,
+      pressSpeedMult: 0.52,
+      dribbleMult: 0.78,
+      shapeMult: 0.72,
+      reactionDelay: 0.52,
+      passError: 34,
+      shotError: 32,
+      gkSpeedMult: 0.38,
+      gkDiveReach: 8
     },
     Professional: {
-      aiSpeedMult: 0.85,
-      pressSpeedMult: 0.82,
-      reactionDelay: 0.20,
-      passError: 14,
-      shotError: 14,
-      gkSpeedMult: 0.86,
-      gkDiveReach: 21
+      aiSpeedMult: 0.68,
+      pressSpeedMult: 0.64,
+      dribbleMult: 0.84,
+      shapeMult: 0.78,
+      reactionDelay: 0.34,
+      passError: 20,
+      shotError: 20,
+      gkSpeedMult: 0.48,
+      gkDiveReach: 11
     },
     Legends: {
-      aiSpeedMult: 0.94,
-      pressSpeedMult: 0.91,
-      reactionDelay: 0.11,
-      passError: 6,
-      shotError: 7,
-      gkSpeedMult: 0.97,
-      gkDiveReach: 26
+      aiSpeedMult: 0.80,
+      pressSpeedMult: 0.76,
+      dribbleMult: 0.88,
+      shapeMult: 0.82,
+      reactionDelay: 0.20,
+      passError: 10,
+      shotError: 11,
+      gkSpeedMult: 0.60,
+      gkDiveReach: 14
     }
   };
 
@@ -77,28 +83,30 @@
     player.y = Engine.clamp(player.y, PITCH.TOP + 6, PITCH.BOTTOM - 6);
   }
 
-  // Dedicated 100% AI Goalkeeper for both teams (never user-controlled)
+  // Dedicated AI Goalkeeper for both teams (less strict positioning and catch reach)
   function updateGoalkeeper(gk, state, tuning, dt) {
     var b = state.ball;
     var goalY = gk.isHome ? PITCH.BOTTOM - 8 : PITCH.TOP + 8;
+    var lateralFactor = gk.isHome ? 0.42 : 0.30;
     var targetX = Engine.clamp(
-      PITCH.CENTER_X + (b.x - PITCH.CENTER_X) * 0.48,
-      PITCH.CENTER_X - PITCH.GOAL_HALF + 6,
-      PITCH.CENTER_X + PITCH.GOAL_HALF - 6
+      PITCH.CENTER_X + (b.x - PITCH.CENTER_X) * lateralFactor,
+      PITCH.CENTER_X - PITCH.GOAL_HALF + 10,
+      PITCH.CENTER_X + PITCH.GOAL_HALF - 10
     );
     var targetY = goalY;
 
-    // Step off line slightly if ball is entering penalty box
+    // Step off line only slightly when ball is very close
     var distToGoal = Math.abs(b.y - goalY);
-    if (distToGoal < 85) {
-      targetY = gk.isHome ? goalY - 10 : goalY + 10;
+    if (distToGoal < 55) {
+      targetY = gk.isHome ? goalY - 5 : goalY + 5;
     }
 
     moveToward(gk, targetX, targetY, gk.baseSpeed * tuning.gkSpeedMult, dt);
 
-    // GK Save / Catch check
+    // GK Save / Catch check (more forgiving against shots on goal)
     var reach = tuning.gkDiveReach;
-    if (b.owner !== gk && b.pickupCooldown <= 0 && b.z <= 26) {
+    var maxCatchZ = gk.isHome ? 24 : 18;
+    if (b.owner !== gk && b.pickupCooldown <= 0 && b.z <= maxCatchZ) {
       if (Engine.dist(gk.x, gk.y, b.x, b.y) <= reach) {
         b.owner = gk;
         b.lastTouchTeam = gk.isHome ? "home" : "away";
@@ -106,11 +114,11 @@
         b.vy = 0;
         b.vz = 0;
         b.spin = 0;
-        gk.tackleCooldown = 0.65;
+        gk.tackleCooldown = gk.isHome ? 0.85 : 1.15;
       }
     }
 
-    // Quick AI GK distribution after catching
+    // AI GK distribution after catching
     if (b.owner === gk) {
       gk.tackleCooldown -= dt;
       if (gk.tackleCooldown <= 0) {
@@ -125,7 +133,7 @@
             bestMate = m;
           }
         }
-        Engine.kickBall(state, gk, bestMate.x - gk.x, bestMate.y - gk.y, 0.55, "pass");
+        Engine.kickBall(state, gk, bestMate.x - gk.x, bestMate.y - gk.y, 0.50, "pass");
       }
     }
   }
@@ -153,25 +161,25 @@
 
       player.tackleCooldown -= dt;
       if (player.tackleCooldown <= 0) {
-        player.tackleCooldown = tuning.reactionDelay + Math.random() * 0.22;
+        player.tackleCooldown = tuning.reactionDelay + Math.random() * 0.30;
 
         // Shoot when inside striking range
-        if (distGoal < 128) {
-          var aimX = PITCH.CENTER_X + (Math.random() - 0.5) * (PITCH.GOAL_WIDTH - 14 + tuning.shotError);
+        if (distGoal < 118) {
+          var aimX = PITCH.CENTER_X + (Math.random() - 0.5) * (PITCH.GOAL_WIDTH - 12 + tuning.shotError);
           var angleFromCenter = Math.abs(player.x - PITCH.CENTER_X);
           var shotType = "normal";
-          if (angleFromCenter > 56 && distGoal < 115 && Math.random() < 0.45) {
+          if (angleFromCenter > 58 && distGoal < 110 && Math.random() < 0.35) {
             shotType = "blitz_curler";
-          } else if (distGoal < 88 && Math.random() < 0.42) {
+          } else if (distGoal < 82 && Math.random() < 0.35) {
             shotType = "low_screamer";
           }
-          Engine.kickBall(state, player, aimX - player.x, goalY - player.y, 0.78, shotType);
+          Engine.kickBall(state, player, aimX - player.x, goalY - player.y, 0.68, shotType);
           return;
         }
 
         // Check if defender is closing in -> pass forward
         var nearestOpp = findClosestPlayer(oppTeam, player.x, player.y, true);
-        if (nearestOpp && Engine.dist(player.x, player.y, nearestOpp.x, nearestOpp.y) < 34) {
+        if (nearestOpp && Engine.dist(player.x, player.y, nearestOpp.x, nearestOpp.y) < 28) {
           var targetMate = null;
           var bestVal = -999;
           for (var i = 1; i < myTeam.length; i++) {
@@ -188,16 +196,16 @@
             }
           }
           if (targetMate) {
-            Engine.kickBall(state, player, targetMate.x - player.x, targetMate.y - player.y, 0.52, "pass");
+            Engine.kickBall(state, player, targetMate.x - player.x, targetMate.y - player.y, 0.48, "pass");
             return;
           }
         }
       }
 
-      // Dribble toward opponent goal with slight lateral weave
-      var weave = Math.sin(state.elapsed * 2.2 + player.index) * 26;
+      // Dribble toward opponent goal with gentle weave
+      var weave = Math.sin(state.elapsed * 1.8 + player.index) * 22;
       var targetDribbleX = Engine.clamp(PITCH.CENTER_X + weave, PITCH.LEFT + 28, PITCH.RIGHT - 28);
-      moveToward(player, targetDribbleX, goalY, player.baseSpeed * tuning.aiSpeedMult * 0.92, dt);
+      moveToward(player, targetDribbleX, goalY, player.baseSpeed * tuning.aiSpeedMult * tuning.dribbleMult, dt);
       return;
     }
 
@@ -205,8 +213,8 @@
     if (!b.owner) {
       var closestMate = findClosestPlayer(myTeam, b.x, b.y, true);
       if (closestMate === player) {
-        moveToward(player, b.x, b.y, player.baseSpeed * tuning.aiSpeedMult, dt);
-        if (b.pickupCooldown <= 0 && b.z <= 18 && Engine.dist(player.x, player.y, b.x, b.y) < 11) {
+        moveToward(player, b.x, b.y, player.baseSpeed * tuning.aiSpeedMult * 0.85, dt);
+        if (b.pickupCooldown <= 0 && b.z <= 16 && Engine.dist(player.x, player.y, b.x, b.y) < 9.5) {
           b.owner = player;
           b.lastTouchTeam = isHome ? "home" : "away";
           if (isHome) state.controlled = player;
@@ -218,15 +226,15 @@
     // 3. Defending when Opponent has the Ball (only 1 designated presser closes down)
     if (oppHasBall) {
       var presser = findClosestPlayer(myTeam, b.owner.x, b.owner.y, true);
-      var shouldPress = (presser === player) || (isHome && autoPressActive && Engine.dist(player.x, player.y, b.owner.x, b.owner.y) < 95);
+      var shouldPress = (presser === player) || (isHome && autoPressActive && Engine.dist(player.x, player.y, b.owner.x, b.owner.y) < 85);
       if (shouldPress) {
         moveToward(player, b.owner.x, b.owner.y, player.baseSpeed * tuning.pressSpeedMult, dt);
-        // Clean arcade dispossession (no fouls!)
-        if (Engine.dist(player.x, player.y, b.owner.x, b.owner.y) < 11 && b.pickupCooldown <= 0) {
-          b.owner.stunTimer = 0.45;
+        // Clean arcade dispossession with slightly tighter contact window
+        if (Engine.dist(player.x, player.y, b.owner.x, b.owner.y) < 9 && b.pickupCooldown <= 0) {
+          b.owner.stunTimer = 0.5;
           b.owner = player;
           b.lastTouchTeam = isHome ? "home" : "away";
-          b.pickupCooldown = 0.25;
+          b.pickupCooldown = 0.3;
           if (isHome) state.controlled = player;
         }
         return;
@@ -236,16 +244,16 @@
     // 4. Tactical Shape Shifting (Attack support vs Defensive compactness)
     var shiftY = 0;
     if (weHaveBall) {
-      shiftY = isHome ? -48 : 48;
+      shiftY = isHome ? -42 : 42;
     } else if (oppHasBall) {
-      shiftY = isHome ? 34 : -34;
+      shiftY = isHome ? 28 : -28;
     }
 
-    var ballOffsetX = (b.x - PITCH.CENTER_X) * 0.28;
+    var ballOffsetX = (b.x - PITCH.CENTER_X) * 0.24;
     var formX = Engine.clamp(player.homeX + ballOffsetX, PITCH.LEFT + 16, PITCH.RIGHT - 16);
     var formY = Engine.clamp(player.homeY + shiftY, PITCH.TOP + 22, PITCH.BOTTOM - 22);
 
-    moveToward(player, formX, formY, player.baseSpeed * tuning.aiSpeedMult * 0.84, dt);
+    moveToward(player, formX, formY, player.baseSpeed * tuning.aiSpeedMult * tuning.shapeMult, dt);
   }
 
   function stepAllAI(state, dt, autoPressActive) {
